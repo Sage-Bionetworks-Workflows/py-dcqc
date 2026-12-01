@@ -21,7 +21,7 @@ Suites compose by inheritance. To make a subtype inherit a parent's checks, subc
    A suite can mix tests with different target classes, as `FastqSuite` does: `FileExtensionTest` and `Md5ChecksumTest` (`BaseTarget`) run on every FASTQ target, and `PairedFastqParityTest` (`PairedTarget`) runs only on a pair. The suite does not check the target class. An ungrouped FASTQ row is not an error and quietly gets fewer tests. A grouped TIFF pair is rejected earlier, by `dcqc.parsers._check_suite_has_paired_test` (called from `build_targets`), because `TiffSuite` has no test that needs a `PairedTarget`; a `PairedTarget` made directly in code still gets a `TiffSuite` with only the `BaseTarget` tests. `list_test_classes` (and thus `dcqc list-tests`) still lists every test of the suite, for any target.
 5. A new suites *module* also needs its own `[[tool.mypy.overrides]]` block in pyproject.toml with `disable_error_code = "assignment"`, because subclasses reassign inherited `ClassVar`s.
 
-`SuiteABC` has **no abstract methods** — the contract is class attributes only, so nothing warns you at class definition. Omitting `file_type` is the worst case: it raises inside `get_subclass_by_file_type` and `list_test_classes_by_file_type`, which **breaks the registry for every other suite** and breaks `dcqc list-tests`.
+`SuiteABC` has **no abstract methods** — the contract is class attributes only, so nothing warns you at class definition. Omitting `file_type` is the worst case. In a direct `SuiteABC` subclass it raises inside `get_subclass_by_file_type` and `list_test_classes_by_file_type`, which **breaks the registry for every other suite** and breaks `dcqc list-tests`. In a `FileSuite` subclass (the normal case) it fails silently: the class inherits `file_type` `"*"` and replaces `FileSuite` as the generic fallback (see the collision below).
 
 Class naming is genuinely inconsistent — ALL-CAPS acronyms (`TSVSuite`, `BAMSuite`, `TXTSuite`, `CSVSuite`, `HDF5Suite`, `H5ADSuite`) sit next to PascalCase (`JsonSuite`, `JsonLdSuite`, `TiffSuite`, `OmeTiffSuite`, `FastqSuite`). Check `suites.py` and match its neighbours; there is no rule to derive.
 
@@ -54,4 +54,4 @@ By default the required set is every test with `tier.value <= 2`, i.e. `FILE_INT
 
 Likewise, a deserialized test whose JSON already records a terminal status **never re-runs** — only `"pending"` triggers recomputation. Do not expect `compute-test` to refresh a completed result.
 
-`from_tests` requires every test to share one target, of any target class, and it builds a test list via `from_target` only to immediately replace it (`suite_abc.py:112-152`). Because it goes through `from_target`, the target class must still suit the suite for its file type.
+`from_tests` requires every test to share one target, of any target class, and it builds a test list via `from_target` only to immediately replace it (`suite_abc.py:112-152`).

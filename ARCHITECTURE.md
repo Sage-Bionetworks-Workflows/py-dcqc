@@ -3,7 +3,7 @@
 This document covers how to add a new file type, a new suite, or a new test
 (internal or external) to `dcqc`. For everything else — environment setup,
 branching, submitting a PR, adding a dependency, releasing — see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md).
 
 Before you start, read the [Core Concepts] section of the `README.md`. It
 describes the four objects that move through the whole system (`File`,
@@ -32,9 +32,8 @@ Do these two steps.
    identifier. Note these points:
 
    - **Keep the trailing comma if the type has only one extension.**
-     `(".mytype")` is a string, not a tuple, and `FileType` calls `tuple()` on
-     it. The result is one element per character, and `FileExtensionTest` then
-     accepts any file name that ends in one of those characters. Write
+     `(".mytype")` is a string, not a tuple. `FileType` refuses a bare string
+     and raises a `TypeError` when the module is imported. Write
      `(".mytype",)`.
    - `FileExtensionTest` matches with `str.endswith`, so write compound
      extensions in full, as `OME-TIFF` and `FASTQ` do (`.ome.tif`,
@@ -48,8 +47,7 @@ Do these two steps.
    - The EDAM identifier is optional, but give one if the format has one.
 
 2. Add a suite class that claims the type in `src/dcqc/suites/suites.py`. See
-   [Contributing New Suites](#contributing-new-suites) for the details:
-
+   [Contributing New Suites](#contributing-new-suites) for the details.
 
 ## Contributing New Suites
 
@@ -79,7 +77,9 @@ Do these two steps.
      list of the parent class. `list_test_classes` unions the `add_tests` of
      every class in the method resolution order, so a subclass also runs the
      tests of its parents. Inheritance is the only way to share tests between
-     suites.
+     suites. To remove a test of a parent class, put it in `del_tests`.
+     `list_test_classes` removes the `del_tests` of each class as it walks the
+     method resolution order. No built-in suite uses `del_tests`.
    - A suite does not give a target class. Each test gives the target class
      that it needs (see [Contributing New Tests](#contributing-new-tests)), and the suite makes
      only the tests that accept the target:
@@ -151,7 +151,7 @@ Before you write an internal test, make sure that it is the correct kind. See [I
 
 When contributing an internal test be sure to do the following:
 
-1. Follow the [Code Contributions](CONTRIBUTING.md#code-contributions) steps in CONTRIBUTING.md to set up `py-dcqc` and create your contribution.
+1. Follow the [Code Contributions](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md#code-contributions) steps in CONTRIBUTING.md to set up `py-dcqc` and create your contribution.
 
 2. Add a new module at `src/dcqc/tests/<snake_case>_test.py`, with one test class in it. These modules are package code, not unit tests, although their names end in `_test.py`. The unit tests are in the `tests/` directory at the root of the repository.
 
@@ -196,7 +196,7 @@ When contributing an internal test be sure to do the following:
 
 This section tells you how to contribute a DCQC external test. It covers the Python side (the `ExternalBaseTest` subclass, its registration, and its unit tests) and the Docker image (the `Dockerfile`, the entry file, the inputs that the image receives, and the exit codes that it must return).
 
-First, follow the [Code Contributions](CONTRIBUTING.md#code-contributions) steps in CONTRIBUTING.md to set up `py-dcqc` and create your contribution.
+First, follow the [Code Contributions](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md#code-contributions) steps in CONTRIBUTING.md to set up `py-dcqc` and create your contribution.
 
 Before you make an image, make sure that you need an external test. See [Internal and External Tests] for how to choose between the two kinds.
 
@@ -525,4 +525,4 @@ Then give the test JSON and the three output files to `dcqc compute-test` to see
 [internal and external tests]: #internal-and-external-tests
 [what makes a good test]: #what-makes-a-good-test
 [registering a new test]: #registering-a-new-test
-[testing your changes]: CONTRIBUTING.md#testing-your-changes
+[testing your changes]: https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md#testing-your-changes

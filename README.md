@@ -160,7 +160,7 @@ A `Suite` is a collection of tests that are specific to a particular file type (
   - Users can explicitly specify which tests are required by name
 - Allow tests to be skipped if specified in the suite
 - Provide overall validation status:
-  - GREEN: All tests passed
+  - GREEN: No test failed or errored (skipped tests are allowed)
   - RED: One or more required tests failed
   - AMBER: All required tests passed, but optional tests failed
   - GREY: Error occurred during testing
@@ -175,7 +175,7 @@ Reports provide structured output of test results in various formats:
 
 ## Prerequisites
 
-See [Prerequisites in CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) for the tools you need (pipenv, tox) and the full setup.
+See [Prerequisites in CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md#prerequisites) for the tools you need (pipenv, tox) and the full setup.
 
 ## Installation
 
@@ -187,7 +187,7 @@ pip install 'dcqc[all]'
 
 The `all` extra adds `rdflib`, which `JsonLdLoadTest` needs to parse JSON-LD files. Without it, that one test raises `ModuleNotFoundError` when you compute its status, while every other test continues to work. The published Docker image installs this extra. If you know you will never check JSON-LD files, plain `pip install dcqc` is enough.
 
-For development installation from source, use pipenv. [`Pipfile.lock`](Pipfile.lock) is committed and the rest of the repo assumes that environment:
+For development installation from source, use pipenv. [`Pipfile.lock`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/Pipfile.lock) is committed and the rest of the repo assumes that environment:
 
 ```bash
 git clone https://github.com/Sage-Bionetworks-Workflows/py-dcqc.git
@@ -195,7 +195,7 @@ cd py-dcqc
 pipenv install --dev
 ```
 
-Installing into a virtualenv of your own with `pip install -e '.[all,testing,dev]'` is an equivalent fallback. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup.
+Installing into a virtualenv of your own with `pip install -e '.[all,testing,dev]'` is an equivalent fallback. See [CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md) for the full setup.
 
 ### Docker
 
@@ -269,7 +269,7 @@ Main commands include:
 - `combine-suites`: Combine several suite JSON files into a single JSON report
 - `list-tests`: List the tests available for each file type
 - `qc-file`: Run QC tests on a single file (external tests are skipped)
-- `update-csv`: Update input CSV file with dcqc_status column
+- `update-csv`: Update the input CSV file with the six `dcqc_` result columns
 
 ### Common options
 
@@ -296,13 +296,13 @@ dcqc <command> --help
 
 The input is a tabular file that contains a list of the file targets to run through dcqc
 
-- Here is a single file target input file example, also at [`examples/example_manifest_single.csv`](examples/example_manifest_single.csv)
+- Here is a single file target input file example, also at [`examples/example_manifest_single.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/example_manifest_single.csv)
 
   | url               | file_type | md5_checksum                     |
   |-------------------|-----------|----------------------------------|
   | syn://syn41864974 | TXT       | 38b86a456d1f441008986c6f798d5ef9 |
 
-- Here is an input file example with several targets, also at [`examples/example_manifest_multiple.csv`](examples/example_manifest_multiple.csv). This manifest has no `dcqc_grouping` column, so every row becomes its own single-file target, and the rows are checked independently of one another.
+- Here is an input file example with several targets, also at [`examples/example_manifest_multiple.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/example_manifest_multiple.csv). This manifest has no `dcqc_grouping` column, so every row becomes its own single-file target, and the rows are checked independently of one another.
 
   | url               | file_type | md5_checksum                     |
   |-------------------|----------|----------------------------------|
@@ -352,9 +352,9 @@ The output is a tabular file with your original targets files but additional col
 
 The two rows of a `PairedTarget` get the same results in all six `dcqc_` columns, because the suite checks the two files together. If the input has a `dcqc_grouping` column, the output keeps it unchanged.
 
-`dcqc_required_tests` holds the required set of the suite. Both tables above use the default, which is every tier-1 and tier-2 test of the file type. Give `--required-tests` to `create-suite` or `qc-file` to use a different set.
+`dcqc_required_tests` holds the required set of the suite. Both tables above use the default, which is every tier-1 and tier-2 test of the file type.
 
-Pass `--required-tests` to `create-suite` or `qc-file` to replace that default set with your own choice of tests. For example, to require only `Md5ChecksumTest` for a TXT file (dropping the default `FileExtensionTest` requirement), so the suite status ignores a failing `FileExtensionTest`:
+Pass `--required-tests` to `create-tests`, `create-suite` or `qc-file` to replace that default set with your own choice of tests. For example, to require only `Md5ChecksumTest` for a TXT file (dropping the default `FileExtensionTest` requirement), so the suite status ignores a failing `FileExtensionTest`:
 
 ```bash
 dcqc qc-file example.txt --file-type TXT --required-tests Md5ChecksumTest
@@ -368,7 +368,7 @@ The last column, `dcqc_metrics`, holds a JSON object keyed by test name, with th
 {"Md5ChecksumTest": {"md5_checksum": {"<file URL>": "<computed MD5 checksum>"}}}
 ```
 
-**The order of the names inside a cell is not stable.** This applies to the four list columns — `dcqc_required_tests`, `dcqc_skipped_tests`, `dcqc_failed_tests`, and `dcqc_errored_tests` — because they come from Python sets, so the same input can give the same names in a different order on the next run. Compare the set of names, not the text of the cell, and do not use these cells in a byte comparison against an expected file.
+**The order of the names inside a cell is not stable.** This applies to the four list columns — `dcqc_required_tests`, `dcqc_skipped_tests`, `dcqc_failed_tests`, and `dcqc_errored_tests` — `dcqc_required_tests` and `dcqc_skipped_tests` come from Python sets, so the same input can give the same names in a different order on the next run. `dcqc_failed_tests` and `dcqc_errored_tests` follow the order of the tests in the suite, which for `create-suite` is the order of its input JSON files. Compare the set of names, not the text of the cell, and do not use these cells in a byte comparison against an expected file.
 
 ## Getting Started
 
@@ -378,11 +378,11 @@ Three of the sections below are also runnable scripts, so that you can see a who
 
 | Script | Section | Writes |
 |---|---|---|
-| [`examples/internal.sh`](examples/internal.sh) | [Internal Test by Hand](#internal-test-by-hand) | `internal_example/results.csv` |
-| [`examples/external.sh`](examples/external.sh) | [External Test by Hand](#external-test-by-hand) | `external_example/results.csv` |
-| [`examples/docker.sh`](examples/docker.sh) | [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-docker-image) | `docker_example/results.csv` |
+| [`examples/internal.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/internal.sh) | [Internal Test by Hand](#internal-test-by-hand) | `internal_example/results.csv` |
+| [`examples/external.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external.sh) | [External Test by Hand](#external-test-by-hand) | `external_example/results.csv` |
+| [`examples/docker.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/docker.sh) | [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-docker-image) | `docker_example/results.csv` |
 
-`examples/docker.sh` needs only `docker`, because it runs `dcqc` in the published image. `examples/internal.sh` needs `dcqc` itself, so activate the project environment first with `source "$(pipenv --venv)/bin/activate"`. `examples/external.sh` needs that same activated environment plus `docker` and `jq` on your PATH, because it runs each external test's container by hand.
+`examples/docker.sh` needs only `docker`, because it runs `dcqc` in the published image. `examples/internal.sh` needs `dcqc` itself, so activate the project environment first with `source "$(pipenv --venv)/bin/activate"`. `examples/external.sh` needs that same activated environment plus `docker`, `jq` and the `synapse` CLI on your PATH, because it runs each external test's container by hand.
 
 #### Listing Available Tests
 
@@ -415,7 +415,7 @@ dcqc qc-file examples/data.csv --file-type csv --skipped-tests Md5ChecksumTest
 
 #### Internal Test by Hand
 
-Walks the full internal pipeline — `create-targets` → `create-tests` → `compute-test` → `create-suite` → `combine-suites` → `update-csv` — command by command in a local Python environment. The manifest is [`examples/internal_target.csv`](examples/internal_target.csv), the single TXT row from [Input](#input), so every test in its suite is internal and no container is needed. The commands must run in this order, because each one validates the type of the JSON it is given.
+Walks the full internal pipeline — `create-targets` → `create-tests` → `compute-test` → `create-suite` → `combine-suites` → `update-csv` — command by command in a local Python environment. The manifest is [`examples/internal_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/internal_target.csv), the single TXT row from [Input](#input), so every test in its suite is internal and no container is needed. The commands must run in this order, because each one validates the type of the JSON it is given.
 
 Command(s) to Run:
 
@@ -430,7 +430,7 @@ The [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-do
 
 #### External Test by Hand
 
-*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](examples/external_target.csv), the single TIFF row from [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
+*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external_target.csv), the single TIFF row from [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
 
 Command(s) to Run:
 
@@ -468,7 +468,7 @@ The script checks for the token before it makes any directory, so a plain `sudo 
 
 Early versions of this package were developed to be used by its sibling, the [nf-dcqc](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc) Nextflow workflow. The initial command-line interface was developed with nf-dcqc in mind, favoring smaller steps to enable parallelism in Nextflow.
 
-nf-dcqc pins the `py-dcqc` container to one version tag in the `withLabel:dcqc` block of its `conf/base.config`. A new `py-dcqc` release does not change the workflow until that tag is updated, which is the last step of a release. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
+nf-dcqc pins the `py-dcqc` container to one version tag in the `withLabel:dcqc` block of its `conf/base.config`. A new `py-dcqc` release does not change the workflow until that tag is updated, which is the last step of a release. See "Releases" in [CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md).
 
 # PyScaffold
 

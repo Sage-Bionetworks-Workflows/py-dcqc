@@ -30,7 +30,7 @@ Implement `compute_status()` returning `TestStatus.PASS` or `TestStatus.FAIL`. O
 
 A test can also record extra values in `self.metrics`, a dict that `BaseTest.__init__` sets to `{}`. Set it inside `compute_status()`. The values must be JSON-serializable. They are written to `suites.json` and, keyed by test name, to the `dcqc_metrics` column of the output CSV. `Md5ChecksumTest` is the example: only on the failure path, it records `md5_checksum` as a dict that maps the URL of each file that does not match to its computed checksum.
 
-Several `status_reason` strings are asserted verbatim by unit tests (for example `tests/test_internal_tests.py:297`). Grep before rewording one.
+Several `status_reason` strings are asserted verbatim by unit tests (for example `tests/test_internal_tests.py:353`). Grep before rewording one.
 
 ## External tests
 
@@ -59,7 +59,7 @@ Conventions to match:
 
 The inversion is correct: these wrap `grep`/`jq`, where "no match" (exit 1) is the desired outcome for PHI detection. Any code that is neither `pass_code` nor `fail_code` becomes `TestStatus.ERROR`.
 
-**`GrepDateTest` is orphaned — it is the live example of skipping step 6 above.** It is imported in `__init__.py:10`, so it registers and deserializes fine, but it appears in no suite's `add_tests` (`suites.py` attaches only the other two date tests to `TiffSuite`). It therefore never shows up in `dcqc list-tests`, and no CSV manifest can trigger it; only the library and `tests/test_external_tests.py:268-324` reach it. `tests/data/suites.json` still contains a `GrepDateTest` entry inside a `TiffSuite`, which is stale for the same reason. Do not treat its absence from `list-tests` as a bug in the registry.
+**`GrepDateTest` is orphaned — it is the live example of skipping step 6 above.** It is imported in `__init__.py:10`, so it registers and deserializes fine, but it appears in no suite's `add_tests` (`suites.py` attaches only the other two date tests to `TiffSuite`). It therefore never shows up in `dcqc list-tests`, and no CSV manifest can trigger it; only the library and `tests/test_external_tests.py:268-324` reach it. The three inputs in `tests/data/suites_files/` and the `tests/data/suites.json` made from them still list `GrepDateTest` (and no `TiffDateTimeTest`) in each `TiffSuite`, which is stale for the same reason. Do not treat its absence from `list-tests` as a bug in the registry.
 
 Prefer contributing a tool whose failure and error exit codes differ. Many current tests return the same code for both, so an error is reported as a failure (ARCHITECTURE.md "Return Codes", under "Contributing External Tests").
 
