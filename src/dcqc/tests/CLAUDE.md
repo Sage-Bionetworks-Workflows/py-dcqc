@@ -71,7 +71,7 @@ If the files are absent, `FileNotFoundError` propagates and crashes `dcqc comput
 
 Serialized external tests deliberately **omit** their `Process` — the override is commented out at `base_test.py:328-333`, and `dcqc create-process` regenerates it on demand.
 
-The base class does not read `metrics` from the container. `_interpret_process_outputs()` reads only the exit code, `std_out` and `std_err`, so `metrics` stays `{}` unless the class overrides `compute_status()` and fills it, for example from one JSON object on stdout. That needs no change to nf-dcqc, which already keeps `std_out.txt` (ARCHITECTURE.md "Creating the Test Class").
+External tests cannot set `metrics`. `_interpret_process_outputs()` reads only the exit code, `std_out` and `std_err`, so their `metrics` stays `{}`. Getting metrics out of a container needs a new output file or a parse step, which changes the file contract with nf-dcqc.
 
 ## Naming
 
