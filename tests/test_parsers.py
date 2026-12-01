@@ -504,8 +504,9 @@ class TestCreateTargets:
         manifest = write_manifest(rows)
 
         # WHEN the targets are created
+        parser = CsvParser(manifest)
         with pytest.raises(ValueError) as info:
-            list(CsvParser(manifest).create_targets())
+            list(parser.create_targets())
 
         # THEN each value is its own group of one file
         lines = str(info.value).splitlines()
@@ -532,8 +533,9 @@ class TestCreateTargets:
         # WHEN the targets are created
         # THEN an error tells the group value, the row numbers and the count
         message = "Group (a) in rows [1, 2, 3] has a file count of 3."
+        parser = CsvParser(manifest)
         with pytest.raises(ValueError, match=re.escape(message)):
-            list(CsvParser(manifest).create_targets())
+            list(parser.create_targets())
 
     def test_that_one_error_tells_about_all_bad_groups(
         self, write_manifest: Callable
@@ -561,8 +563,9 @@ class TestCreateTargets:
         manifest = write_manifest(rows)
 
         # WHEN the targets are created
+        parser = CsvParser(manifest)
         with pytest.raises(ValueError) as info:
-            list(CsvParser(manifest).create_targets())
+            list(parser.create_targets())
 
         # THEN the error tells about each bad group
         message = str(info.value)
@@ -598,8 +601,9 @@ class TestCreateTargets:
             writer.writerow([txt, "txtx", ""])
 
         # WHEN the targets are created
+        parser = CsvParser(manifest)
         with pytest.raises(ValueError) as info:
-            list(CsvParser(manifest).create_targets())
+            list(parser.create_targets())
 
         # THEN the error tells about each bad single row and then the bad group
         lines = str(info.value).splitlines()
@@ -633,8 +637,9 @@ class TestCreateTargets:
         manifest = write_manifest(rows)
 
         # WHEN the targets are created
+        parser = CsvParser(manifest)
         with pytest.raises(ValueError) as info:
-            list(CsvParser(manifest).create_targets())
+            list(parser.create_targets())
 
         # THEN the error tells about the TIFF group and the group of one file
         lines = str(info.value).splitlines()
