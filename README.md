@@ -319,7 +319,7 @@ The optional `dcqc_grouping` column tells which rows go into one target:
 - Two rows with the same value give one `PairedTarget`. The two rows must have the same file type. They do not have to be next to each other.
 - Spaces at the start and end of a value are removed. Values are case-sensitive, so `A` and `a` are two different groups.
 
-FASTQ files must be in pairs. Here is an example with two FASTQ files in one group and one TXT file alone (the URLs are examples only):
+To check paired FASTQ files together, put them in one group. Here is an example with two FASTQ files in one group and one TXT file alone (the URLs are examples only):
 
   | url               | file_type | md5_checksum                     | dcqc_grouping |
   |-------------------|-----------|----------------------------------|---------------|
