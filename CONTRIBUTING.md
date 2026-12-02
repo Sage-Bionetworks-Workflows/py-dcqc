@@ -31,7 +31,7 @@ behavior guidelines.
   - [Releases](#releases)
 
 Adding a new file type, suite, or test (internal or external) is a separate,
-longer document: [ARCHITECTURE.md](ARCHITECTURE.md).
+longer document: [ARCHITECTURE.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/ARCHITECTURE.md).
 
 ## Issue Reports
 
@@ -100,19 +100,19 @@ describes the four objects that move through the whole system (`File`, `Target`,
 order of the command line pipeline.
 
 Adding a new file type, a new suite, or a new test (internal or external) is
-covered in [ARCHITECTURE.md](ARCHITECTURE.md), not in this document.
+covered in [ARCHITECTURE.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/ARCHITECTURE.md), not in this document.
 
 ### Prerequisites
 
 Before you set up the project, install these tools:
 
-- **Python `>=3.11, <3.15`.** CI tests 3.11 through 3.14.
+- **Python `>=3.11, <3.16`.** CI tests 3.11 through 3.15.
 - **[pipenv].** It manages the development environment. `Pipfile.lock` is
   committed, and the rest of the repo assumes that environment. The setup below
   uses `pipenv install --dev`.
 - **[tox].** It runs the tests, the linters (`tox -e lint`) and the docs build
   (`tox -e docs`). Run `tox -av` to list every task.
-- **[pre-commit].** Installed by the `--dev` extra; you activate it with
+- **[pre-commit].** Installed by the `dev` extra (`pipenv install --dev`); you activate it with
   `pipenv run pre-commit install` (see below).
 
 ### Submit an issue
@@ -128,11 +128,13 @@ This often provides additional considerations and avoids unnecessary work.
 2. Fork the project [repository]: click on the _Fork_ button near the top of the
    page. This creates a copy of the code under your account on GitHub.
 
-3. Clone this copy to your local disk:
+3. Clone this copy to your local disk, and add the main repository as the
+   `upstream` remote:
 
    ```console
-   git clone git@github.com:Sage-Bionetworks-Workflows/py-dcqc.git
+   git clone git@github.com:YourLogin/py-dcqc.git
    cd py-dcqc
+   git remote add upstream git@github.com:Sage-Bionetworks-Workflows/py-dcqc.git
    ```
 
 4. You should run:
@@ -215,15 +217,6 @@ This often provides additional considerations and avoids unnecessary work.
    >   runs as `pytest -m "not slow" -m ""`. `pytest` obeys only the last `-m`.
    >   To run the fast tests only, call `pytest` directly with
    >   `pipenv run pytest`; it reads `-m "not slow"` from `setup.cfg`.
-   > - **`tests/test_acceptance.py::test_json_report_generation` is already broken
-   >   in CI, and not by your change.** It errors with
-   >   `UnsupportedProtocol: protocol 'syn' is not supported`. CI installs `dcqc`
-   >   from the built wheel, and under that layout the `fs-synapse` entry point
-   >   that registers the `syn://` protocol is not loaded. The editable dev
-   >   install (`pipenv install --dev`) does load it, so the test passes locally
-   >   with a valid token. See
-   >   [issue #71](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/issues/71)
-   >   and [DPE-1795](https://sagebionetworks.jira.com/browse/DPE-1795).
 
    You can also use [tox] to run several other pre-configured tasks in the
    repository. Try `tox -av` to see a list of the available checks.
@@ -263,9 +256,10 @@ dependency, then follow its steps in order.
 
 1. Add the package to `install_requires` under `[options]` in `setup.cfg`.
 2. Add the **same** package to `docs/requirements.txt`. Read the Docs installs
-   that file to build the module reference, so the API documentation fails to
-   build if the package is missing from it. Both files carry a comment that says
-   so.
+   that file to build the module reference. If the package is missing from it,
+   the build does not fail: `docs/conf.py` catches the `sphinx-apidoc` error and
+   only prints it, so the module reference is silently incomplete. Both files
+   carry a comment that says so.
 3. Regenerate the lock file:
 
    ```console
@@ -283,10 +277,9 @@ documentation does not import them.
 
 ### Testing Your Changes
 
-1. Follow the instructions in the [README.md](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc/blob/dev/README.md)
+1. Follow the instructions in the [README.md](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc/blob/main/README.md)
    file in the `nf-dcqc` repository to set up the workflow on your local machine.
-
-   - Run `git checkout dev` to switch to the developer branch
+   Use the default branch, `main`.
 
 2. Build your local version of `py-dcqc` with your new changes with:
 
@@ -298,7 +291,7 @@ documentation does not import them.
 
 3. Follow `nf-dcqc` instructions to create a `nextflow run` command that tests your contribution.
 
-   - You should include at least two files in your `nf-dcqc` input file ([example](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc/blob/dev/testdata/input_full.csv)), one that you expect to pass your contributed test, and one that you expect to fail.
+   - You should include at least two files in your `nf-dcqc` input file ([example](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc/blob/main/testdata/input_full.csv)), one that you expect to pass your contributed test, and one that you expect to fail.
    - Include the `local` profile so that the workflow leverages your locally built `py-dcqc` container
 
    Example command (executed from within your local `nf-dcqc` repo clone):
@@ -315,10 +308,10 @@ documentation does not import them.
 The following tips can be used when facing problems to build or test the
 package:
 
-1. Make sure to fetch all the tags from the upstream [repository].
-   The command `git describe --abbrev=0 --tags` should return the version you
-   are expecting. If you are trying to run CI scripts in a fork repository,
-   make sure to push all the tags.
+1. Make sure that the version is correct. The static `version` in the
+   `[metadata]` section of `setup.cfg` sets the package version, not the git
+   tag. The build still needs the full git history, because setuptools_scm
+   makes the sdist file list from it, so do not use a shallow clone.
    You can also try to remove all the egg files or the complete egg folder, i.e.,
    `.eggs`, as well as the `*.egg-info` folders in the `src` folder or
    potentially in the root of your project.
@@ -383,9 +376,10 @@ on [PyPI], the following steps can be used to release a new version for
 4. Push the new tag to the upstream [repository],
    e.g., `git push upstream v1.2.3`
 
-   A `v*` tag starts the `pypi-publish` job in `.github/workflows/CI.yml`, which
-   builds the distribution and uploads it to [PyPI]. The same tag also starts
-   the `docker-publish` job, which pushes the container image to
+   A `v*` tag (or a tag such as `1.2.3`) starts the `pypi-publish` job in
+   `.github/workflows/CI.yml`, which uploads the distribution to [PyPI] after
+   the `test` job passes. The same tag also starts the `docker-publish` job,
+   which pushes the container image to
    `ghcr.io/sage-bionetworks-workflows/py-dcqc` with the tags `1.2.3`, `1.2`
    and `1`.
 
@@ -398,8 +392,9 @@ on [PyPI], the following steps can be used to release a new version for
       (or `rm -rf dist build`)
       to avoid confusion with old builds and Sphinx docs.
    2. Run `tox -e build` and check that the files in `dist` have
-      the correct version (no `.dirty` or [git] hash) according to the [git]
-      tag. Also check the sizes of the distributions, if they are too big
+      the correct version (no `.dirty` or [git] hash), which is the
+      `version` in `setup.cfg`. Also check the sizes of the distributions, if
+      they are too big
       (e.g., > 500KB), unwanted clutter may have been accidentally included.
    3. Run `tox -e publish -- --repository pypi` and check that everything was
       uploaded to [PyPI] correctly. `tox -e publish` alone uploads to

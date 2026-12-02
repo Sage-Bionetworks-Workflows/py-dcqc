@@ -25,6 +25,7 @@
 - [Command Line Interface](#command-line-interface)
   - [Common options](#common-options)
 - [Input](#input)
+  - [Grouping files into one target](#grouping-files-into-one-target)
 - [Output](#output)
 - [Getting Started](#getting-started)
   - [Tutorials](#tutorials)
@@ -88,6 +89,8 @@ There are two types of targets:
 
 - `SingleTarget`: exactly one file.
 - `PairedTarget`: exactly two related files, such as paired-end sequencing data.
+
+Each test gives the type of target that it needs. A suite accepts both types of target, but it runs only the tests that accept the target. For example, the FASTQ suite runs its paired test, `PairedFastqParityTest`, only on a `PairedTarget`. For a FASTQ `SingleTarget`, it runs only `FileExtensionTest` and `Md5ChecksumTest`. In a manifest, a row becomes a `SingleTarget` by default. To make a `PairedTarget`, give two rows the same `dcqc_grouping` value. A group is accepted only if its suite has a test that needs a `PairedTarget`, as the FASTQ suite does. See [Input](#input).
 
 #### Why targets exist
 
@@ -157,7 +160,7 @@ A `Suite` is a collection of tests that are specific to a particular file type (
   - Users can explicitly specify which tests are required by name
 - Allow tests to be skipped if specified in the suite
 - Provide overall validation status:
-  - GREEN: All tests passed
+  - GREEN: No test failed or errored (skipped tests are allowed)
   - RED: One or more required tests failed
   - AMBER: All required tests passed, but optional tests failed
   - GREY: Error occurred during testing
@@ -172,7 +175,7 @@ Reports provide structured output of test results in various formats:
 
 ## Prerequisites
 
-See [Prerequisites in CONTRIBUTING.md](CONTRIBUTING.md#prerequisites) for the tools you need (pipenv, tox) and the full setup.
+See [Prerequisites in CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md#prerequisites) for the tools you need (pipenv, tox) and the full setup.
 
 ## Installation
 
@@ -184,7 +187,7 @@ pip install 'dcqc[all]'
 
 The `all` extra adds `rdflib`, which `JsonLdLoadTest` needs to parse JSON-LD files. Without it, that one test raises `ModuleNotFoundError` when you compute its status, while every other test continues to work. The published Docker image installs this extra. If you know you will never check JSON-LD files, plain `pip install dcqc` is enough.
 
-For development installation from source, use pipenv. [`Pipfile.lock`](Pipfile.lock) is committed and the rest of the repo assumes that environment:
+For development installation from source, use pipenv. [`Pipfile.lock`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/Pipfile.lock) is committed and the rest of the repo assumes that environment:
 
 ```bash
 git clone https://github.com/Sage-Bionetworks-Workflows/py-dcqc.git
@@ -192,7 +195,7 @@ cd py-dcqc
 pipenv install --dev
 ```
 
-Installing into a virtualenv of your own with `pip install -e '.[all,testing,dev]'` is an equivalent fallback. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full setup.
+Installing into a virtualenv of your own with `pip install -e '.[all,testing,dev]'` is an equivalent fallback. See [CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md) for the full setup.
 
 ### Docker
 
@@ -259,14 +262,14 @@ python -m dcqc --help
 Main commands include:
 
 - `create-targets`: Create target JSON files from a targets CSV file
-- `create-tests`: Create test JSON files from a target JSON file
+- `create-tests`: Create test JSON files from a target JSON file (a `SingleTarget` or a `PairedTarget`)
 - `create-process`: Create external process JSON file from a test JSON file
 - `compute-test`: Compute the test status from a test JSON file
 - `create-suite`: Create a suite from a set of test JSON files sharing the same target
 - `combine-suites`: Combine several suite JSON files into a single JSON report
 - `list-tests`: List the tests available for each file type
 - `qc-file`: Run QC tests on a single file (external tests are skipped)
-- `update-csv`: Update input CSV file with dcqc_status column
+- `update-csv`: Update the input CSV file with the six `dcqc_` result columns
 
 ### Common options
 
@@ -293,13 +296,13 @@ dcqc <command> --help
 
 The input is a tabular file that contains a list of the file targets to run through dcqc
 
-- Here is a single file target input file example, also at [`examples/example_manifest_single.csv`](examples/example_manifest_single.csv)
+- Here is a single file target input file example, also at [`examples/example_manifest_single.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/example_manifest_single.csv)
 
   | url               | file_type | md5_checksum                     |
   |-------------------|-----------|----------------------------------|
   | syn://syn41864974 | TXT       | 38b86a456d1f441008986c6f798d5ef9 |
 
-- Here is an input file example with several targets, also at [`examples/example_manifest_multiple.csv`](examples/example_manifest_multiple.csv). Every row becomes its own single-file target, so the rows are checked independently of one another.
+- Here is an input file example with several targets, also at [`examples/example_manifest_multiple.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/example_manifest_multiple.csv). This manifest has no `dcqc_grouping` column, so every row becomes its own single-file target, and the rows are checked independently of one another.
 
   | url               | file_type | md5_checksum                     |
   |-------------------|----------|----------------------------------|
@@ -307,6 +310,26 @@ The input is a tabular file that contains a list of the file targets to run thro
   | syn://syn41864977 | TXT      | make-status-red                  |
   | syn://syn43716055 | TIFF     | 38b86a456d1f441008986c6f798d5ef9 |
   | syn://syn43716711 | TIFF     | a542e9b744bedcfd874129ab0f98c4ff |
+
+### Grouping files into one target
+
+The optional `dcqc_grouping` column tells which rows go into one target:
+
+- A row with an empty value, or a manifest with no `dcqc_grouping` column, gives a `SingleTarget`.
+- Two rows with the same value give one `PairedTarget`. The two rows must have the same file type. They do not have to be next to each other.
+- Spaces at the start and end of a value are removed. Values are case-sensitive, so `A` and `a` are two different groups.
+
+To check paired FASTQ files together, put them in one group. Here is an example with two FASTQ files in one group and one TXT file alone (the URLs are examples only):
+
+  | url               | file_type | md5_checksum                     | dcqc_grouping |
+  |-------------------|-----------|----------------------------------|---------------|
+  | sample1_R1.fastq  | FASTQ     | cb7f5e5c765b1fc78547062ee6770596 | sample1       |
+  | sample1_R2.fastq  | FASTQ     | 5c113614144e63fe01c6b1ea38d2f1a1 | sample1       |
+  | notes.txt         | TXT       | 14758f1afd44c09b7992073ccf00b43d |               |
+
+`create-targets` stops with a `ValueError` if a group does not have exactly two rows, if a file in a group has an unknown file type, if the two files in a group have different file types, or if the suite of the group has no test that needs a `PairedTarget`. Only the FASTQ suite has such a test, so for example a group of two TIFF rows is an error. It checks all rows before it writes a target, so when one row or group is bad, no target file is written. One error message lists every bad row and group.
+
+Any file type can be a single row. A FASTQ row with no grouping value is not an error, but its suite does not run `PairedFastqParityTest`. To check that two FASTQ files have the same number of reads, give them the same `dcqc_grouping` value.
 
 ## Output
 
@@ -318,18 +341,20 @@ The output is a tabular file with your original targets files but additional col
   |-------------------|----------|----------------------------------|-------------|------------------------------------|--------------------|-------------------|--------------------|--------------|
   | syn://syn41864974 | TXT      | 38b86a456d1f441008986c6f798d5ef9 | GREEN       | Md5ChecksumTest,FileExtensionTest |                    |                   |                    | {}           |
 
-- Here is an example of the output of multi-file targets that ran through dcqc:
+- Here is an example of the output of a manifest with several single-file targets that ran through dcqc:
 
   | url               | file_type | md5_checksum                     | dcqc_status | dcqc_required_tests                                 | dcqc_skipped_tests | dcqc_failed_tests                 | dcqc_errored_tests     | dcqc_metrics                                        |
   |-------------------|----------|----------------------------------|-------------|-----------------------------------------------------|--------------------|-----------------------------------|------------------------|-----------------------------------------------------|
   | syn://syn41864974 | TXT      | 38b86a456d1f441008986c6f798d5ef9 | GREEN       | Md5ChecksumTest,FileExtensionTest                   |                    |                                   |                        | {}                                                  |
-  | syn://syn41864977 | TXT      | make-status-red                  | RED         | Md5ChecksumTest,FileExtensionTest                   |                    | Md5ChecksumTest                   |                        | {"Md5ChecksumTest": {"md5_checksum": "<computed>"}} |
+  | syn://syn41864977 | TXT      | make-status-red                  | RED         | Md5ChecksumTest,FileExtensionTest                   |                    | Md5ChecksumTest                   |                        | {"Md5ChecksumTest": {"md5_checksum": {"syn://syn41864977": "<computed>"}}} |
   | syn://syn43716055 | TIFF     | 38b86a456d1f441008986c6f798d5ef9 | GREY        | Md5ChecksumTest,FileExtensionTest,LibTiffInfoTest   |                    | FileExtensionTest,LibTiffInfoTest | TiffTag306DateTimeTest | {}                                                  |
   | syn://syn43716711 | TIFF     | a542e9b744bedcfd874129ab0f98c4ff | GREY        | Md5ChecksumTest,FileExtensionTest,LibTiffInfoTest   |                    | FileExtensionTest,LibTiffInfoTest | TiffTag306DateTimeTest | {}                                                  |
 
-`dcqc_required_tests` holds the required set of the suite. Both tables above use the default, which is every tier-1 and tier-2 test of the file type. Give `--required-tests` to `create-suite` or `qc-file` to use a different set.
+The two rows of a `PairedTarget` get the same results in all six `dcqc_` columns, because the suite checks the two files together. If the input has a `dcqc_grouping` column, the output keeps it unchanged.
 
-Pass `--required-tests` to `create-suite` or `qc-file` to replace that default set with your own choice of tests. For example, to require only `Md5ChecksumTest` for a TXT file (dropping the default `FileExtensionTest` requirement), so the suite status ignores a failing `FileExtensionTest`:
+`dcqc_required_tests` holds the required set of the suite. Both tables above use the default, which is every tier-1 and tier-2 test of the file type.
+
+Pass `--required-tests` to `create-tests`, `create-suite` or `qc-file` to replace that default set with your own choice of tests. For example, to require only `Md5ChecksumTest` for a TXT file (dropping the default `FileExtensionTest` requirement), so the suite status ignores a failing `FileExtensionTest`:
 
 ```bash
 dcqc qc-file example.txt --file-type TXT --required-tests Md5ChecksumTest
@@ -337,13 +362,13 @@ dcqc qc-file example.txt --file-type TXT --required-tests Md5ChecksumTest
 
 Repeat `--required-tests` for each test to require, for example `--required-tests Md5ChecksumTest --required-tests FileExtensionTest`. Any test not listed is still run and reported in `dcqc_failed_tests`/`dcqc_errored_tests` if it fails, but it can no longer turn the suite status RED.
 
-The last column, `dcqc_metrics`, holds a JSON object keyed by test name, with the extra values that each test recorded. Tests that recorded no metrics are left out, so a row where no test recorded metrics holds `{}`. For example, when `Md5ChecksumTest` fails, it records the MD5 checksum that it computed:
+The last column, `dcqc_metrics`, holds a JSON object keyed by test name, with the extra values that each test recorded. Tests that recorded no metrics are left out, so a row where no test recorded metrics holds `{}`. For example, when `Md5ChecksumTest` fails, it records the MD5 checksum that it computed for each file that does not match, keyed by file URL:
 
 ```json
-{"Md5ChecksumTest": {"md5_checksum": "<computed MD5 checksum>"}}
+{"Md5ChecksumTest": {"md5_checksum": {"<file URL>": "<computed MD5 checksum>"}}}
 ```
 
-**The order of the names inside a cell is not stable.** This applies to the four list columns — `dcqc_required_tests`, `dcqc_skipped_tests`, `dcqc_failed_tests`, and `dcqc_errored_tests` — because they come from Python sets, so the same input can give the same names in a different order on the next run. Compare the set of names, not the text of the cell, and do not use these cells in a byte comparison against an expected file.
+**The order of the names inside a cell is not stable.** This applies to the four list columns — `dcqc_required_tests`, `dcqc_skipped_tests`, `dcqc_failed_tests`, and `dcqc_errored_tests` — `dcqc_required_tests` and `dcqc_skipped_tests` come from Python sets, so the same input can give the same names in a different order on the next run. `dcqc_failed_tests` and `dcqc_errored_tests` follow the order of the tests in the suite, which for `create-suite` is the order of its input JSON files. Compare the set of names, not the text of the cell, and do not use these cells in a byte comparison against an expected file.
 
 ## Getting Started
 
@@ -353,11 +378,11 @@ Three of the sections below are also runnable scripts, so that you can see a who
 
 | Script | Section | Writes |
 |---|---|---|
-| [`examples/internal.sh`](examples/internal.sh) | [Internal Test by Hand](#internal-test-by-hand) | `internal_example/results.csv` |
-| [`examples/external.sh`](examples/external.sh) | [External Test by Hand](#external-test-by-hand) | `external_example/results.csv` |
-| [`examples/docker.sh`](examples/docker.sh) | [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-docker-image) | `docker_example/results.csv` |
+| [`examples/internal.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/internal.sh) | [Internal Test by Hand](#internal-test-by-hand) | `internal_example/results.csv` |
+| [`examples/external.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external.sh) | [External Test by Hand](#external-test-by-hand) | `external_example/results.csv` |
+| [`examples/docker.sh`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/docker.sh) | [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-docker-image) | `docker_example/results.csv` |
 
-`examples/docker.sh` needs only `docker`, because it runs `dcqc` in the published image. `examples/internal.sh` needs `dcqc` itself, so activate the project environment first with `source "$(pipenv --venv)/bin/activate"`. `examples/external.sh` needs that same activated environment plus `docker` and `jq` on your PATH, because it runs each external test's container by hand.
+`examples/docker.sh` needs only `docker`, because it runs `dcqc` in the published image. `examples/internal.sh` needs `dcqc` itself, so activate the project environment first with `source "$(pipenv --venv)/bin/activate"`. `examples/external.sh` needs that same activated environment plus `docker`, `jq` and the `synapse` CLI on your PATH, because it runs each external test's container by hand.
 
 #### Listing Available Tests
 
@@ -390,7 +415,7 @@ dcqc qc-file examples/data.csv --file-type csv --skipped-tests Md5ChecksumTest
 
 #### Internal Test by Hand
 
-Walks the full internal pipeline — `create-targets` → `create-tests` → `compute-test` → `create-suite` → `combine-suites` → `update-csv` — command by command in a local Python environment. The manifest is [`examples/internal_target.csv`](examples/internal_target.csv), the single TXT row from [Input](#input), so every test in its suite is internal and no container is needed. The commands must run in this order, because each one validates the type of the JSON it is given.
+Walks the full internal pipeline — `create-targets` → `create-tests` → `compute-test` → `create-suite` → `combine-suites` → `update-csv` — command by command in a local Python environment. The manifest is [`examples/internal_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/internal_target.csv), the single TXT row from [Input](#input), so every test in its suite is internal and no container is needed. The commands must run in this order, because each one validates the type of the JSON it is given.
 
 Command(s) to Run:
 
@@ -405,7 +430,7 @@ The [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-do
 
 #### External Test by Hand
 
-*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](examples/external_target.csv), the single TIFF row from [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
+*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external_target.csv), the single TIFF row from [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
 
 Command(s) to Run:
 
@@ -443,7 +468,7 @@ The script checks for the token before it makes any directory, so a plain `sudo 
 
 Early versions of this package were developed to be used by its sibling, the [nf-dcqc](https://github.com/Sage-Bionetworks-Workflows/nf-dcqc) Nextflow workflow. The initial command-line interface was developed with nf-dcqc in mind, favoring smaller steps to enable parallelism in Nextflow.
 
-nf-dcqc pins the `py-dcqc` container to one version tag in the `withLabel:dcqc` block of its `conf/base.config`. A new `py-dcqc` release does not change the workflow until that tag is updated, which is the last step of a release. See "Releases" in [CONTRIBUTING.md](CONTRIBUTING.md).
+nf-dcqc pins the `py-dcqc` container to one version tag in the `withLabel:dcqc` block of its `conf/base.config`. A new `py-dcqc` release does not change the workflow until that tag is updated, which is the last step of a release. See "Releases" in [CONTRIBUTING.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/CONTRIBUTING.md).
 
 # PyScaffold
 
