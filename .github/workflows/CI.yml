@@ -10,6 +10,9 @@ on:
     # relevant branches and tags. Other branches can be checked via PRs.
     branches: [main]
     tags: ["v[0-9]*", "[0-9]+.[0-9]+*"] # Match tags that resemble a version
+  release:
+    # pypi-publish runs only on this event, and only for a full release
+    types: [published]
   pull_request: # Run in every PR
   workflow_dispatch: # Allow manually triggering the workflow
   schedule:
@@ -19,7 +22,7 @@ on:
 
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.ref_type }}-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref_type }}-
     ${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: false
 
@@ -38,9 +41,9 @@ jobs:
       wheel-path: ${{ steps.distribution-paths.outputs.wheel }}
       tarball-path: ${{ steps.distribution-paths.outputs.tarball }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 } # deep clone for setuptools-scm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - name: Run static analysis and format checkers
         run: pipx run pre-commit run --all-files --show-diff-on-failure
@@ -64,12 +67,6 @@ jobs:
           name: python-distribution-files
           path: dist/
           retention-days: 1
-      # TODO: Fix or remove: https://sagebionetworks.jira.com/browse/ORCA-347
-      #- name: Keepalive Workflow
-      #  uses: gautamkrishnar/keepalive-workflow@1.1.0
-      #  with:
-      #    time_elapsed: 44
-      #    gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   test:
     needs: prepare
@@ -91,8 +88,8 @@ jobs:
       PYTHON: ${{ matrix.python }}
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - uses: actions/download-artifact@v8
@@ -122,11 +119,12 @@ jobs:
 
   pypi-publish:
     needs: [prepare, test]
-    if: ${{ github.event_name == 'push' && contains(github.ref, 'refs/tags/') }}
+    # A pre-release goes to ghcr only (docker-publish), not to PyPI
+    if: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - uses: actions/download-artifact@v8
         with: { name: python-distribution-files, path: dist/ }
@@ -145,28 +143,41 @@ jobs:
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: python-distribution-files, path: dist/ }
-      - uses: docker/setup-qemu-action@2b82ce82d56a2a04d2637cd93a637ae1b359c0a7 # v2
-      - uses: docker/setup-buildx-action@885d1462b80bc1c1c7f0b00334ad271f09369c55 # v2
-      - uses: docker/login-action@465a07811f14bebb1938fbed4728c6a1ff8901fc # v2
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@818d4b7b91585d195f67373fd9cb0332e31a7175 # v4
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=pep440,pattern={{version}}
+            type=pep440,pattern={{major}}.{{minor}}
+            type=pep440,pattern={{major}}
             type=ref,event=branch
             type=sha
+      - name: Check that the release tag produced a version tag
+        # metadata-action only warns when a tag does not parse, then falls
+        # back to the sha tag. Fail here so that a release is never
+        # published without its version tag.
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$VERSION" != "${TAG#v}" ]; then
+            echo "::error::Git tag $TAG gave image version '$VERSION', expected '${TAG#v}'"
+            exit 1
+          fi
       - name: Publish Python Package to GHCR
-        uses: docker/build-push-action@1104d471370f9806843c095c1db02b5a90c5f8b6 # v3
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           platforms: linux/amd64,linux/arm64
           context: .
