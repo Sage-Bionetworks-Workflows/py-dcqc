@@ -64,12 +64,6 @@ jobs:
           name: python-distribution-files
           path: dist/
           retention-days: 1
-      # TODO: Fix or remove: https://sagebionetworks.jira.com/browse/ORCA-347
-      #- name: Keepalive Workflow
-      #  uses: gautamkrishnar/keepalive-workflow@1.1.0
-      #  with:
-      #    time_elapsed: 44
-      #    gh_token: ${{ secrets.GITHUB_TOKEN }}
 
   test:
     needs: prepare
@@ -120,10 +114,13 @@ jobs:
           env_vars: OS,PYTHON
           verbose: true
 
-  pypi-publish:
-    needs: [prepare, test]
+  check-prerelease:
+    # Runs after the tests so that the GitHub release exists before we look
+    needs: test
     if: ${{ github.event_name == 'push' && contains(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
       - name: Check if the GitHub release is a pre-release
         id: release
@@ -140,16 +137,18 @@ jobs:
             echo "No GitHub release found for $TAG; treating as a full release"
           fi
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+  pypi-publish:
+    needs: [prepare, test, check-prerelease]
+    if: ${{ needs.check-prerelease.outputs.prerelease != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/checkout@v6
-        if: ${{ steps.release.outputs.prerelease != 'true' }}
       - uses: actions/setup-python@v5
-        if: ${{ steps.release.outputs.prerelease != 'true' }}
         with: { python-version: "3.11" }
       - uses: actions/download-artifact@v8
-        if: ${{ steps.release.outputs.prerelease != 'true' }}
         with: { name: python-distribution-files, path: dist/ }
       - name: Publish Python Package to PyPI
-        if: ${{ steps.release.outputs.prerelease != 'true' }}
         env:
           TWINE_REPOSITORY: pypi
           TWINE_USERNAME: __token__
