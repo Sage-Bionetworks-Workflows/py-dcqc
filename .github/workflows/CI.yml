@@ -10,6 +10,9 @@ on:
     # relevant branches and tags. Other branches can be checked via PRs.
     branches: [main]
     tags: ["v[0-9]*", "[0-9]+.[0-9]+*"] # Match tags that resemble a version
+  release:
+    # pypi-publish runs only on this event, and only for a full release
+    types: [published]
   pull_request: # Run in every PR
   workflow_dispatch: # Allow manually triggering the workflow
   schedule:
@@ -19,7 +22,7 @@ on:
 
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.ref_type }}-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref_type }}-
     ${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: false
 
@@ -114,33 +117,10 @@ jobs:
           env_vars: OS,PYTHON
           verbose: true
 
-  check-prerelease:
-    # Runs after the tests so that the GitHub release exists before we look
-    needs: test
-    if: ${{ github.event_name == 'push' && contains(github.ref, 'refs/tags/') }}
-    runs-on: ubuntu-latest
-    outputs:
-      prerelease: ${{ steps.release.outputs.prerelease }}
-    steps:
-      - name: Check if the GitHub release is a pre-release
-        id: release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          # A tag pushed without a GitHub release is not a pre-release
-          if prerelease=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
-              --json isPrerelease --jq .isPrerelease 2>/dev/null); then
-            echo "Release $TAG found; isPrerelease=$prerelease"
-          else
-            prerelease=false
-            echo "No GitHub release found for $TAG; treating as a full release"
-          fi
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-
   pypi-publish:
-    needs: [prepare, test, check-prerelease]
-    if: ${{ needs.check-prerelease.outputs.prerelease != 'true' }}
+    needs: [prepare, test]
+    # A pre-release goes to ghcr only (docker-publish), not to PyPI
+    if: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
