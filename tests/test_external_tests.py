@@ -39,7 +39,7 @@ class TestExternalTestMixin:
     std_out_reason_test: ExternalTestMixin
     no_metrics_test: ExternalTestMixin
 
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, tmp_path: Path, test_targets) -> None:
         self.tmp_path = tmp_path
         self.metrics_test = FqLintTest(test_targets["good_fastq"])
@@ -416,7 +416,7 @@ class MultiFileDockerExecutor(DockerExecutor):
 
 
 class TestLibTiffInfoTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_tiff_target = test_targets["good_tiff"]
         self.good_tiff_test = tests.LibTiffInfoTest(self.good_tiff_target)
@@ -475,7 +475,7 @@ class TestLibTiffInfoTest:
 
 
 class TestBioFormatsInfoTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_ome_tiff_target = test_targets["good_ome_tiff"]
         self.good_ome_tiff_test = tests.BioFormatsInfoTest(self.good_ome_tiff_target)
@@ -534,7 +534,7 @@ class TestBioFormatsInfoTest:
 
 
 class TestOmeXmlSchemaTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_ome_tiff_target = test_targets["good_ome_tiff"]
         self.good_ome_tiff_test = tests.OmeXmlSchemaTest(self.good_ome_tiff_target)
@@ -593,7 +593,7 @@ class TestOmeXmlSchemaTest:
 
 
 class TestGrepDateTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_txt_target = test_targets["good_txt"]
         self.good_txt_test = tests.GrepDateTest(self.good_txt_target)
@@ -652,7 +652,7 @@ class TestGrepDateTest:
 
 
 class TestTiffTag306DateTimeTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_tiff_target = test_targets["good_tiff"]
         self.good_tiff_test = tests.TiffTag306DateTimeTest(self.good_tiff_target)
@@ -710,7 +710,7 @@ class TestTiffTag306DateTimeTest:
 
 
 class TestTiffDateTimeTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_tiff_target = test_targets["good_tiff"]
         self.good_tiff_test = tests.TiffDateTimeTest(self.good_tiff_target)
@@ -767,7 +767,7 @@ class TestTiffDateTimeTest:
 
 
 class TestH5adHtanValidatorTest:
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, test_targets):
         self.good_h5ad_target = test_targets["htan_good_h5ad"]
         self.good_h5ad_test = tests.H5adHtanValidatorTest(self.good_h5ad_target)
@@ -967,7 +967,7 @@ class FastqContainerTests:
     tmp_path: Path
     get_data: Callable[[str], Path]
 
-    @pytest.fixture(scope="function", autouse=True)
+    @pytest.fixture(autouse=True)
     def setup_method(self, tmp_path: Path, get_data: Callable[[str], Path]) -> None:
         try:
             docker.from_env().images.get(self.container)
