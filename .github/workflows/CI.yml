@@ -178,11 +178,24 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=pep440,pattern={{version}}
+            type=pep440,pattern={{major}}.{{minor}}
+            type=pep440,pattern={{major}}
             type=ref,event=branch
             type=sha
+      - name: Check that the release tag produced a version tag
+        # metadata-action only warns when a tag does not parse, then falls
+        # back to the sha tag. Fail here so that a release is never
+        # published without its version tag.
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$VERSION" != "${TAG#v}" ]; then
+            echo "::error::Git tag $TAG gave image version '$VERSION', expected '${TAG#v}'"
+            exit 1
+          fi
       - name: Publish Python Package to GHCR
         uses: docker/build-push-action@1104d471370f9806843c095c1db02b5a90c5f8b6 # v3
         with:
