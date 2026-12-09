@@ -153,6 +153,7 @@ FileType("BAM", (".bam",), "format_2572")
 FileType("FASTQ", (".fastq", ".fastq.gz", ".fq", ".fq.gz"), "format_1930")
 FileType("HDF5", (".hdf", ".hdf5", ".h5", ".he5"), "format_3590")
 FileType("H5AD", (".h5ad",), "format_3590")
+FileType("CELLRANGER-MATRIX", (".tar.gz", ".tgz", ".tar"), "format_3981")
 
 
 # TODO: Leverage post-init function in dataclasses
