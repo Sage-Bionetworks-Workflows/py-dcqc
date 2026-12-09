@@ -13,8 +13,10 @@ tests, and the order of the command line pipeline.
 ## Contributing New File Types
 
 If you want to test a completely new file type, you must add that type first. A
-new file type needs two things: a `FileType` object in `src/dcqc/file.py`, and a
-suite class in `src/dcqc/suites/suites.py` that claims it. Read the
+new file type needs a `FileType` object in `src/dcqc/file.py`. It also needs a
+suite class in `src/dcqc/suites/suites.py` that claims it, if it needs tests
+other than those of `FileSuite`. A file type that no suite claims gets
+`FileSuite`, which has only `FileExtensionTest` and `Md5ChecksumTest`. Read the
 [Files and FileTypes] section of the `README.md` first. It describes what a file
 type is and lists the types that exist today.
 
@@ -86,8 +88,9 @@ Do these two steps.
      `SuiteABC.list_test_classes_for_target` keeps a test only if the target
      is an instance of its `target_cls`. Thus a suite can mix `SingleTarget`,
      `PairedTarget` and `BaseTarget` tests, as `FastqSuite` does. A FASTQ
-     `SingleTarget` gets only `FileExtensionTest` and `Md5ChecksumTest`, and a
-     FASTQ `PairedTarget` also gets `PairedFastqParityTest`. A test that does
+     `SingleTarget` gets only the `BaseTarget` tests (`FileExtensionTest`,
+     `Md5ChecksumTest`, `FqLintTest`, `FastqcTest` and `Kraken2QcTest`), and
+     a FASTQ `PairedTarget` also gets `PairedFastqParityTest`. A test that does
      not accept the target is also left out of the required and skipped
      tests. Suites are not generic, so do not write `FileSuite[PairedTarget]`.
    - Two suites must not claim the same file type. The registry is a dictionary
@@ -120,7 +123,7 @@ A good test, internal or external, has these properties:
 
 ### Registering a New Test
 
-Do these two steps for every new test, internal or external.
+Do these steps for every new test, internal or external.
 
 1. Add an import line for your module to `src/dcqc/tests/__init__.py`, in alphabetical order with the lines that are there:
 
@@ -144,6 +147,8 @@ Do these two steps for every new test, internal or external.
            tests.MyNewTest,
        )
    ```
+
+3. Update the unit tests that assert the exact set of tests of a suite. If you add a test to `FileSuite` or `FastqSuite`, these tests fail until you add its name: the FASTQ suite tests in `tests/test_suites.py`, and `test_create_tests_with_paired_target` in `tests/test_main.py`. To find them, search the tests for an existing test name of the suite, such as `Kraken2QcTest`.
 
 ### Contributing Internal Tests
 
@@ -188,7 +193,7 @@ When contributing an internal test be sure to do the following:
    - To report extra values that the test computes (for example, a count or a size), set them in `self.metrics`. They must be JSON-serializable. They appear in `suites.json` and in the `dcqc_metrics` column of the output CSV.
    - Call `self.target.file.stage()` to get a local `Path` to the file. This works for remote URLs, such as `syn://`, as well as local files. Only `SingleTarget` has the `file` property. In a `BaseTarget` or `PairedTarget` test, loop over `self.target.files` and call `stage()` on each file, as `Md5ChecksumTest` does.
 
-7. Register the test with the two steps in the "Registering a New Test" section above. Without them the test never runs.
+7. Register the test with the steps in the "Registering a New Test" section above. Without them the test never runs.
 
 8. Add a unit test for your class to `tests/test_internal_tests.py`.
 
@@ -242,17 +247,17 @@ The test class tells DCQC which image to use, which command to run, and how to r
 
 Put the class in a new module at `src/dcqc/tests/<snake_case>_test.py`, with one test class in it. These modules are package code, not unit tests, although their names end in `_test.py`. Note these points:
 
-- **Import `ExternalBaseTest` from `dcqc.tests.base_test`.** The `dcqc.tests` package does not re-export it. `Process`, `TestStatus` and `TestTier` also come from `dcqc.tests.base_test`. `SingleTarget` and `PairedTarget` come from `dcqc.target`.
+- **Import `ExternalBaseTest` from `dcqc.tests.base_test`.** The `dcqc.tests` package does not re-export it. `Process`, `TestStatus` and `TestTier` also come from `dcqc.tests.base_test`. `BaseTarget`, `SingleTarget` and `PairedTarget` come from `dcqc.target`.
 - **Give the class a docstring that tells the purpose of the test.** The docstring goes into the Sphinx API documentation. `dcqc list-tests` does not show it: that command prints only the file type, the EDAM identifier, the test name, the tier and the test type.
 - **Set `tier` to a `TestTier` value.** The values are `FILE_INTEGRITY`, `INTERNAL_CONFORMANCE`, `EXTERNAL_CONFORMANCE` and `SUBJECTIVE_CONFORMANCE`. See [Contributing Internal Tests] for the meaning of each tier.
-- **Give `SingleTarget` as the type argument of `ExternalBaseTest`,** as in `ExternalBaseTest[SingleTarget]`. This sets the type of `self.target` and the `target_cls` of the test.
+- **Give the target class as the type argument of `ExternalBaseTest`,** as in `ExternalBaseTest[SingleTarget]`. This sets the type of `self.target` and the `target_cls` of the test. Use `SingleTarget`, `PairedTarget` or `BaseTarget`, as for an internal test.
 - **Set `pass_code` and `fail_code`.** These are the exit codes of the command for a passed test and for a failed test. See [Return Codes](#return-codes).
 - **Set `failure_reason_location` to `"std_out"` or `"std_err"`.** This is the stream that holds the reason for a failure. Any other value raises a `KeyError`, but only when a test fails, so a test on good files does not find the mistake.
 - **Add the image to `src/dcqc/tests/constants.py`, and import it from there.** Each image has one module-level constant in that file, and no test module holds an image name. If the image is new, add a constant for it, with a version tag. If an existing test uses the same image, use its constant.
 
 The class sets only two exit codes, `pass_code` and `fail_code`. There is no error code. DCQC gives the status `error` to every other exit code, for example 2 from the entry file, 127 when the command is not found, or 137 when the kernel stops the tool for lack of memory. See [How DCQC Runs an External Test](#how-dcqc-runs-an-external-test) for the stream that DCQC reads for each status.
 
-External tests cannot record metrics yet. An internal test such as `Md5ChecksumTest` can set `self.metrics`, but DCQC does not read metrics from the container. Thus the metrics of an external test are always `{}`, and the test does not appear in the `dcqc_metrics` column of the output CSV. Do not override `compute_status()` to read metrics from the container output.
+`ExternalBaseTest` does not read metrics from the container. Thus, by default, the metrics of an external test are `{}`, and the test does not appear in the `dcqc_metrics` column of the output CSV. To record metrics, the container must write one JSON object on stdout, and the test class must set the class attribute `metrics_key` to a key of its own. Then the base `compute_status()` saves that object in `self.metrics` under the key. Do not override `compute_status()` for this. The base method reads stdout only for a passed or failed test, and it does not save an empty object. Stdout that is not one JSON object changes the status to `error`. Because stdout holds the JSON, set `failure_reason_location = "std_err"`. `FastqcTest`, `FqLintTest`, `Kraken2QcTest` and `MatrixContentQcTest` are examples.
 
 First, add the image constant to `src/dcqc/tests/constants.py`:
 
@@ -296,11 +301,11 @@ class MyTypeValidatorTest(ExternalBaseTest[SingleTarget]):
 
 ##### Registering the Test Class
 
-Register the class with the two steps in [Registering a New Test]. Without them the test never runs, and nothing tells you.
+Register the class with the steps in [Registering a New Test]. Without them the test never runs, and nothing tells you.
 
 ##### Unit Testing the Test Class
 
-Add a unit test for your class to `tests/test_external_tests.py`. The business logic is in the container, so a unit test can check only two things: the `Process` that `generate_process()` returns, and the status that the class gives to each exit code. To test the container itself, see [Testing the Image](#testing-the-image).
+Add a unit test for your class to `tests/test_external_tests.py`. The business logic is in the container. Without the container, a unit test can check the `Process` that `generate_process()` returns, and the status that the class gives to each exit code. A unit test can also run the real image through the Docker SDK, with `DockerExecutor` (one file) or `MultiFileDockerExecutor` (all the files of a target) in `tests/test_external_tests.py`, and then check the status and the metrics. Mark these tests with `@docker_enabled_test`, which runs them only on Linux. `FastqContainerTests` also skips its tests when the image is not present locally. To test the container itself, see [Testing the Image](#testing-the-image).
 
 #### Creating the Dockerfile
 
@@ -344,7 +349,7 @@ Obey these rules:
 - **Put all the reference data into the image.** The tool must not download data when it runs. See [What Makes a Good Test].
 - **Keep the image small.** nf-dcqc pulls it for each run on a new machine. Use a slim base image, remove package caches, and install only what the tool needs at run time.
 
-Publish the image to a public registry that nf-dcqc can pull from. The existing tool images are in `quay.io/sagebionetworks` and `ghcr.io/sage-bionetworks-workflows`.
+Publish the image to a public registry that nf-dcqc can pull from. The existing tool images are in `quay.io/sagebionetworks`, `quay.io/biocontainers`, `ghcr.io/sage-bionetworks-workflows` and `ghcr.io/sage-bionetworks/namhub_qc_scripts`.
 
 #### Creating the Entry File
 
@@ -459,7 +464,7 @@ Note these points:
 - **Do not expect other metadata.** The tool does not receive the manifest columns.
 - **Do not expect credentials.** nf-dcqc gives `SYNAPSE_AUTH_TOKEN` to the `dcqc` steps only, not to the tool container. The file is already local when the tool starts, so the tool does not need to download it.
 
-Every existing external test uses a `SingleTarget`. A `PairedTarget` test would put two file names into the command, from `self.target.files`. No test does this today, so test it end to end in nf-dcqc before you depend on it.
+A test that accepts more than one file puts every file name into the command, from `self.target.files`. `FastqcTest`, `FqLintTest` and `Kraken2QcTest` accept any target (`ExternalBaseTest[BaseTarget]`) and do this, so use them as examples. The other external tests use a `SingleTarget`.
 
 #### Return Codes
 

@@ -78,6 +78,7 @@ Built-in file types include:
 - FASTQ
 - HDF5
 - H5AD
+- CELLRANGER-MATRIX (a CellRanger count matrix packed into one `.tar.gz`, `.tgz` or `.tar` archive)
 
 ### Targets
 
@@ -90,7 +91,7 @@ There are two types of targets:
 - `SingleTarget`: exactly one file.
 - `PairedTarget`: exactly two related files, such as paired-end sequencing data.
 
-Each test gives the type of target that it needs. A suite accepts both types of target, but it runs only the tests that accept the target. For example, the FASTQ suite runs its paired test, `PairedFastqParityTest`, only on a `PairedTarget`. For a FASTQ `SingleTarget`, it runs only `FileExtensionTest` and `Md5ChecksumTest`. In a manifest, a row becomes a `SingleTarget` by default. To make a `PairedTarget`, give two rows the same `dcqc_grouping` value. A group is accepted only if its suite has a test that needs a `PairedTarget`, as the FASTQ suite does. See [Input](#input).
+Each test gives the type of target that it needs. A suite accepts both types of target, but it runs only the tests that accept the target. For example, the FASTQ suite runs its paired test, `PairedFastqParityTest`, only on a `PairedTarget`. For a FASTQ `SingleTarget`, it runs all its other tests, which accept any target. In a manifest, a row becomes a `SingleTarget` by default. To make a `PairedTarget`, give two rows the same `dcqc_grouping` value. A group is accepted only if its suite has a test that needs a `PairedTarget`, as the FASTQ suite does. See [Input](#input).
 
 #### Why targets exist
 
@@ -112,12 +113,14 @@ Tests are individual validation checks that can be run on targets. There are two
    - TIFF and OME-TIFF format validation (`LibTiffInfoTest`, `BioFormatsInfoTest`, `OmeXmlSchemaTest`)
    - Date and time metadata checks (`GrepDateTest`, `TiffDateTimeTest`, `TiffTag306DateTimeTest`)
    - HTAN H5AD conformance (`H5adHtanValidatorTest`)
+   - FASTQ structure, read quality and taxonomic classification (`FqLintTest`, `FastqcTest`, `Kraken2QcTest`)
+   - CellRanger count matrix content (`MatrixContentQcTest`)
 
 The last column of `dcqc list-tests` shows whether each test is internal or external. Because `dcqc` cannot run external tests on its own, `dcqc qc-file` skips all of them.
 
 Tests are further organized into four tiers. The tier decides whether a test is required: by default, tier-1 and tier-2 tests must pass for a suite to be GREEN, while tier-3 and tier-4 tests are optional.
 
-The list below gives the intended scope of each tier, then the tests that exist today. Tiers 1 and 2 are well covered. Tier 3 has no tests yet, and tier 4 has only date and time checks, so the remaining items describe the intended design rather than current behavior.
+The list below gives the intended scope of each tier, then the tests that exist today. Tiers 1 and 2 are well covered. Tier 3 has no tests yet, and tier 4 has only date and time checks and the FASTQ metrics of `FastqcTest` and `Kraken2QcTest`, so the remaining items describe the intended design rather than current behavior.
 
 - Tier 1 - File Integrity: Checking that the file is whole and "available". These tests verify basic file integrity and usually require additional information, including:
   - MD5 checksum verification
@@ -132,7 +135,7 @@ The list below gives the intended scope of each tier, then the tests that exist 
   - Internal metadata validation against schema (e.g., OME XML)
   - Additional checks on internal metadata
 
-  Implemented: `JsonLoadTest`, `JsonLdLoadTest`, `PairedFastqParityTest`, `LibTiffInfoTest`, `BioFormatsInfoTest`, `OmeXmlSchemaTest`, `H5adHtanValidatorTest`
+  Implemented: `JsonLoadTest`, `JsonLdLoadTest`, `PairedFastqParityTest`, `LibTiffInfoTest`, `BioFormatsInfoTest`, `OmeXmlSchemaTest`, `H5adHtanValidatorTest`, `FqLintTest`, `MatrixContentQcTest`
 
 - Tier 3 - External Conformance: Checking that file features are consistent with separately submitted metadata. These tests use additional information but remain objective/quantitative:
   - Channel count consistency
@@ -147,7 +150,7 @@ The list below gives the intended scope of each tier, then the tests that exist 
   - PHI detection in images and metadata
   - Outlier detection using metrics (e.g., file size)
 
-  Implemented: `TiffDateTimeTest`, `TiffTag306DateTimeTest`. Both look for date and time metadata, which is one narrow form of the PHI detection listed above. `GrepDateTest` does the same for text files, but no suite includes it, so only the library can run it. Sample swap detection and outlier detection do not exist.
+  Implemented: `TiffDateTimeTest`, `TiffTag306DateTimeTest`. Both look for date and time metadata, which is one narrow form of the PHI detection listed above. `GrepDateTest` does the same for text files, but no suite includes it, so the CLI pipeline never makes it. You can make its process descriptor only from the library. `FastqcTest` and `Kraken2QcTest` report read quality and the species found in FASTQ files as metrics. FastQC fails a file if one of its modules reports FAIL, or if FastQC cannot process the file. Kraken2 fails a file only if Kraken2 or gzip cannot process it (for example, a truncated gzip); the species results never make it fail. A file that is missing or cannot be read gives `error` for both tests. Sample swap detection and outlier detection do not exist.
 
 To see the tier of every test per file type, run `dcqc list-tests` and read the `test_tier` column.
 
@@ -327,9 +330,9 @@ To check paired FASTQ files together, put them in one group. Here is an example 
   | sample1_R2.fastq  | FASTQ     | 5c113614144e63fe01c6b1ea38d2f1a1 | sample1       |
   | notes.txt         | TXT       | 14758f1afd44c09b7992073ccf00b43d |               |
 
-`create-targets` stops with a `ValueError` if a group does not have exactly two rows, if a file in a group has an unknown file type, if the two files in a group have different file types, or if the suite of the group has no test that needs a `PairedTarget`. Only the FASTQ suite has such a test, so for example a group of two TIFF rows is an error. It checks all rows before it writes a target, so when one row or group is bad, no target file is written. One error message lists every bad row and group.
+`create-targets` stops with a `ValueError` if a row has an unknown file type, if a group does not have exactly two rows, if a file in a group has an unknown file type, if the two files in a group have different file types, or if the suite of the group has no test that needs a `PairedTarget`. Only the FASTQ suite has such a test, so for example a group of two TIFF rows is an error. It checks all rows before it writes a target, so when one row or group is bad, no target file is written. One error message lists every bad row and group.
 
-Any file type can be a single row. A FASTQ row with no grouping value is not an error, but its suite does not run `PairedFastqParityTest`. To check that two FASTQ files have the same number of reads, give them the same `dcqc_grouping` value.
+Any file type can be a single row. A FASTQ row with no grouping value is not an error. Its suite runs `FqLintTest`, `FastqcTest` and `Kraken2QcTest` on the one file, but it does not run `PairedFastqParityTest`. To check that two FASTQ files have the same number of reads, give them the same `dcqc_grouping` value.
 
 ## Output
 
@@ -430,7 +433,7 @@ The [Internal Test in the py-dcqc Docker Image](#internal-test-in-the-py-dcqc-do
 
 #### External Test by Hand
 
-*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external_target.csv), the single TIFF row from [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
+*nf-dcqc* is the supported way to run external tests, and the only practical way to run a manifest of them. `examples/external.sh` does the same work by hand with `docker run`, so you can see what *nf-dcqc* does for you. The manifest is [`examples/external_target.csv`](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/examples/external_target.csv), the first TIFF row (`syn://syn43716055`) of the multi-target example in [Input](#input); a TIFF suite has three external tests — `LibTiffInfoTest`, `TiffDateTimeTest` and `TiffTag306DateTimeTest` — each needing its own container run, plus the same two internal tests as above.
 
 Command(s) to Run:
 
@@ -462,7 +465,7 @@ If `docker` needs `sudo` on your machine, pass the token through explicitly, bec
 sudo SYNAPSE_AUTH_TOKEN="$SYNAPSE_AUTH_TOKEN" bash examples/docker.sh
 ```
 
-The script checks for the token before it makes any directory, so a plain `sudo bash examples/docker.sh` fails at once with that same reminder rather than part way through. Under `sudo`, `id -u` also reports `0`, so the container maps to `root` and the output files come back root-owned; add `--user "$SUDO_UID:$SUDO_GID"` to the wrapper in the script to keep them owned by you.
+The script checks for the token before it makes any directory, so a plain `sudo bash examples/docker.sh` fails at once with that same reminder rather than part way through. Under `sudo`, `id -u` also reports `0`, so the container maps to `root` and the output files come back root-owned; replace `--user "$(id -u):$(id -g)"` in the wrapper in the script with `--user "$SUDO_UID:$SUDO_GID"` to keep them owned by you.
 
 ## Integration with nf-dcqc
 
