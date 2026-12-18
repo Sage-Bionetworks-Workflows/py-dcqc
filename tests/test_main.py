@@ -94,7 +94,10 @@ def test_create_tests_with_paired_target(
     # THEN the command succeeds and writes exactly the expected test files
     check_command_result(result)
     assert {path.name for path in tests_dir.iterdir()} == {
+        "target.FastqcTest.json",
         "target.FileExtensionTest.json",
+        "target.FqLintTest.json",
+        "target.Kraken2QcTest.json",
         "target.Md5ChecksumTest.json",
         "target.PairedFastqParityTest.json",
     }

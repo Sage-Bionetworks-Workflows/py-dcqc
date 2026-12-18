@@ -5,11 +5,20 @@ import pytest
 
 from dcqc.file import File, FileType
 from dcqc.suites.suite_abc import SuiteABC, SuiteStatus
-from dcqc.suites.suites import FastqSuite, FileSuite, OmeTiffSuite, TiffSuite
+from dcqc.suites.suites import (
+    CellRangerMatrixSuite,
+    FastqSuite,
+    FileSuite,
+    OmeTiffSuite,
+    TiffSuite,
+)
 from dcqc.target import BaseTarget, PairedTarget, SingleTarget
 from dcqc.tests import (
     BaseTest,
+    FastqcTest,
     FileExtensionTest,
+    FqLintTest,
+    Kraken2QcTest,
     LibTiffInfoTest,
     Md5ChecksumTest,
     PairedFastqParityTest,
@@ -215,7 +224,10 @@ def test_that_a_fastq_suite_is_built_from_a_paired_target(
     # THEN the suite is a FASTQ suite with exactly the expected tests
     assert isinstance(suite, FastqSuite)
     assert {test.type for test in suite.tests} == {
+        "FastqcTest",
         "FileExtensionTest",
+        "FqLintTest",
+        "Kraken2QcTest",
         "Md5ChecksumTest",
         "PairedFastqParityTest",
     }
@@ -242,7 +254,13 @@ def test_that_the_tests_for_a_single_fastq_target_leave_out_the_paired_test(
     # WHEN I list the test classes of the FASTQ suite for the target
     test_classes = FastqSuite.list_test_classes_for_target(target)
     # THEN only the tests that accept any target are listed
-    assert test_classes == (FileExtensionTest, Md5ChecksumTest)
+    assert test_classes == (
+        FastqcTest,
+        FileExtensionTest,
+        FqLintTest,
+        Kraken2QcTest,
+        Md5ChecksumTest,
+    )
 
 
 def test_that_the_tests_for_a_paired_fastq_target_include_the_paired_test(
@@ -268,7 +286,13 @@ def test_that_a_fastq_suite_from_a_single_target_has_no_paired_test(
     # THEN the suite is a FASTQ suite with only the tests for any target
     assert isinstance(suite, FastqSuite)
     test_names = {test.type for test in suite.tests}
-    assert test_names == {"FileExtensionTest", "Md5ChecksumTest"}
+    assert test_names == {
+        "FastqcTest",
+        "FileExtensionTest",
+        "FqLintTest",
+        "Kraken2QcTest",
+        "Md5ChecksumTest",
+    }
     # AND the paired test is not required
     assert "PairedFastqParityTest" not in suite.required_tests
 
@@ -305,9 +329,17 @@ def test_that_a_fastq_suite_from_a_single_target_survives_serialization(
     test_targets: dict[str, SingleTarget],
 ) -> None:
     # GIVEN a FASTQ suite with a single target. The FASTQ test file has no
-    # md5_checksum, so Md5ChecksumTest is skipped.
+    # md5_checksum, so Md5ChecksumTest is skipped. Serialization computes the
+    # tests, and the external tests cannot run without nf-dcqc, so they are
+    # skipped too.
     target = test_targets["good_fastq"]
-    suite = SuiteABC.from_target(target, skipped_tests=["Md5ChecksumTest"])
+    external_tests = {
+        test_cls.__name__
+        for test_cls in FastqSuite.list_test_classes()
+        if test_cls.is_external_test
+    }
+    skipped_tests = {"Md5ChecksumTest", *external_tests}
+    suite = SuiteABC.from_target(target, skipped_tests=skipped_tests)
     # WHEN I serialize and deserialize the suite
     suite_from_dict = SuiteABC.from_dict(suite.to_dict())
     # THEN it has the same tests and required tests
@@ -316,7 +348,7 @@ def test_that_a_fastq_suite_from_a_single_target_survives_serialization(
         test.type for test in suite.tests
     }
     assert suite_from_dict.required_tests == suite.required_tests
-    assert suite_from_dict.skipped_tests == {"Md5ChecksumTest"}
+    assert suite_from_dict.skipped_tests == skipped_tests
 
 
 def test_that_a_suite_will_consider_non_required_failed_tests(test_targets):
@@ -370,3 +402,33 @@ def test_that_test_metrics_survive_suite_serialization(test_targets):
     suite_from_dict = SuiteABC.from_dict(suite_dict)
     tests = {test.type: test for test in suite_from_dict.tests}
     assert tests["Md5ChecksumTest"].metrics == {"metric1": 1, "metric2": "A"}
+
+
+def test_that_a_cellranger_matrix_suite_has_the_matrix_test(
+    test_files: dict[str, File],
+) -> None:
+    # GIVEN a single target of a file with the CELLRANGER-MATRIX file type
+    url = test_files["good_txt"].url
+    file = File(url, {"file_type": "CELLRANGER-MATRIX"})
+    # WHEN I build a suite from the target
+    suite = SuiteABC.from_target(SingleTarget([file]))
+    # THEN the suite is a CellRanger matrix suite with the matrix test
+    assert isinstance(suite, CellRangerMatrixSuite)
+    assert {test.type for test in suite.tests} == {
+        "FileExtensionTest",
+        "MatrixContentQcTest",
+        "Md5ChecksumTest",
+    }
+
+
+@pytest.mark.parametrize(
+    "name", ["sample.tar.gz", "sample.tgz", "sample.tar", "sample.tsv"]
+)
+def test_that_the_cellranger_matrix_file_type_has_the_tar_extensions(
+    name: str,
+) -> None:
+    # GIVEN the CELLRANGER-MATRIX file type
+    file_type = FileType.get_file_type("CELLRANGER-MATRIX")
+    # THEN only the tar extensions are valid
+    is_valid = any(name.endswith(ext) for ext in file_type.file_extensions)
+    assert is_valid == (name != "sample.tsv")

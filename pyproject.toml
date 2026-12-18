@@ -10,6 +10,7 @@ version_scheme = "no-guess-dev"
 
 [tool.mypy]
 disable_error_code = "type-abstract"
+namespace_packages = false
 
 [[tool.mypy.overrides]]
 module = "dcqc"

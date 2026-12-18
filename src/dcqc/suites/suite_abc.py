@@ -45,7 +45,8 @@ class SuiteABC(SerializableMixin, SubclassRegistryMixin, ABC):
     tests whose target_cls the target is an instance of (see
     list_test_classes_for_target). For example, FastqSuite makes
     PairedFastqParityTest only for a PairedTarget. For a SingleTarget, it
-    makes only FileExtensionTest and Md5ChecksumTest.
+    makes only the tests that accept any target: FileExtensionTest,
+    Md5ChecksumTest, FqLintTest, FastqcTest and Kraken2QcTest.
     """
 
     # Class attributes

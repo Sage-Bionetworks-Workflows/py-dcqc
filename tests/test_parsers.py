@@ -18,6 +18,15 @@ from dcqc.tests.base_test import BaseTest, TestStatus
 # so the file is never downloaded.
 REMOTE_URL = "syn://syn50555279"
 
+# The external tests of FastqSuite. They need nf-dcqc to run, so the tests
+# that compute a FASTQ suite skip them. The list comes from the suite, so that
+# a new external test is skipped too.
+FASTQ_EXTERNAL_TESTS = [
+    test_cls.__name__
+    for test_cls in FastqSuite.list_test_classes()
+    if test_cls.is_external_test
+]
+
 
 @pytest.fixture
 def write_manifest(tmp_path: Path, get_data: Callable) -> Callable:
@@ -863,7 +872,8 @@ class TestCreateSuites:
         """Make sure that an ungrouped FASTQ row gives a FastqSuite that runs.
 
         The suite has only the tests that accept any target, so it does not
-        have PairedFastqParityTest.
+        have PairedFastqParityTest. The external tests are skipped, because
+        they cannot run without nf-dcqc.
 
         Args:
             write_manifest: Fixture that writes the manifest.
@@ -872,8 +882,9 @@ class TestCreateSuites:
         rows: list[tuple[str, str | None]] = [("TXT", ""), ("FASTQ", "")]
         manifest = write_manifest(rows)
 
-        # WHEN the suites are created
-        suites = list(CsvParser(manifest).create_suites())
+        # WHEN the suites are created, with the external tests skipped
+        parser = CsvParser(manifest)
+        suites = list(parser.create_suites(skipped_tests=FASTQ_EXTERNAL_TESTS))
 
         # THEN the FASTQ row gives a FastqSuite with a SingleTarget
         assert [type(suite) for suite in suites] == [TXTSuite, FastqSuite]
@@ -882,7 +893,11 @@ class TestCreateSuites:
 
         # AND the suite does not have the paired test
         test_names = {test.type for test in fastq_suite.tests}
-        assert test_names == {"FileExtensionTest", "Md5ChecksumTest"}
+        assert test_names == {
+            "FileExtensionTest",
+            "Md5ChecksumTest",
+            *FASTQ_EXTERNAL_TESTS,
+        }
 
         # AND each test runs without an error
         fastq_suite.compute_tests()
@@ -949,6 +964,8 @@ class TestCreateSuites:
         """Make sure that a grouped FASTQ pair gives a FastqSuite that runs.
 
         All tests of the suite must run on the PairedTarget without an error.
+        The external tests are skipped, because they cannot run without
+        nf-dcqc.
 
         Args:
             write_manifest: Fixture that writes the manifest.
@@ -961,8 +978,9 @@ class TestCreateSuites:
         ]
         manifest = write_manifest(rows)
 
-        # WHEN the suites are created
-        suites = list(CsvParser(manifest).create_suites())
+        # WHEN the suites are created, with the external tests skipped
+        parser = CsvParser(manifest)
+        suites = list(parser.create_suites(skipped_tests=FASTQ_EXTERNAL_TESTS))
 
         # THEN the TXT row gives a TXTSuite, and the pair gives a FastqSuite
         assert [type(suite) for suite in suites] == [TXTSuite, FastqSuite]

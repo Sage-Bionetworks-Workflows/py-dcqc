@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import shlex
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -15,6 +16,8 @@ from dcqc.mixins import SerializableMixin, SerializedObject, SubclassRegistryMix
 from dcqc.target import BaseTarget
 
 Target = TypeVar("Target", bound=BaseTarget)
+
+NOT_A_JSON_OBJECT_REASON = "Tool wrote output that is not a JSON object"
 
 
 class TestStatus(Enum):
@@ -275,6 +278,11 @@ class ExternalTestMixin(BaseTest[Target]):
     fail_code: int
     failure_reason_location: str
 
+    # Set this in a test whose container writes one JSON object to stdout.
+    # The base compute_status() then saves that object in self.metrics under
+    # this key. If it is None, the test does not read metrics.
+    metrics_key: ClassVar[Optional[str]] = None
+
     # Class constants
     STDOUT_PATH: ClassVar[Path]
     STDOUT_PATH = Path("std_out.txt")
@@ -284,9 +292,16 @@ class ExternalTestMixin(BaseTest[Target]):
     EXITCODE_PATH = Path("exit_code.txt")
 
     def compute_status(self) -> TestStatus:
-        """Compute the status of the test."""
+        """Compute the status of the test.
+
+        If metrics_key is set, also save the JSON object on stdout in
+        self.metrics under that key.
+        """
         outputs = self._find_process_outputs()
-        return self._interpret_process_outputs(outputs)
+        status = self._interpret_process_outputs(outputs)
+        if self.metrics_key is None:
+            return status
+        return self._read_json_metrics(outputs, status, self.metrics_key)
 
     @abstractmethod
     def generate_process(self) -> Process:
@@ -323,6 +338,44 @@ class ExternalTestMixin(BaseTest[Target]):
         else:
             status = TestStatus.ERROR
             self.status_reason = outputs["std_err"].read_text()
+        return status
+
+    def _read_json_metrics(
+        self, outputs: dict[str, Path], status: TestStatus, key: str
+    ) -> TestStatus:
+        """Load the JSON object on stdout, and save it in self.metrics.
+
+        The metrics are read only for a test that passed or failed, because
+        after an error stdout can hold partial output. Empty stdout or an
+        empty JSON object gives no metrics. Stdout that is not one JSON object
+        changes the status to error, and stderr is kept in status_reason.
+
+        Args:
+            outputs: The process output files, from _find_process_outputs().
+            status: The status from _interpret_process_outputs().
+            key: The key in self.metrics for the JSON object.
+
+        Returns:
+            The status of the test. It is error if stdout is not one JSON
+            object, and the status that was given in all other cases.
+        """
+        if status not in (TestStatus.PASS, TestStatus.FAIL):
+            return status
+
+        text = outputs["std_out"].read_text().strip()
+        if not text:
+            return status
+        try:
+            metrics = json.loads(text)
+        except json.JSONDecodeError:
+            metrics = None
+        if not isinstance(metrics, dict):
+            std_err = outputs["std_err"].read_text()
+            reason = NOT_A_JSON_OBJECT_REASON
+            self.status_reason = f"{reason}\n{std_err}" if std_err else reason
+            return TestStatus.ERROR
+        if metrics:
+            self.metrics[key] = metrics
         return status
 
     # TODO: Include process in serialized test dictionary

@@ -63,7 +63,12 @@ class FastqSuite(FileSuite):
     """Suite class for FASTQ files."""
 
     file_type = FileType.get_file_type("FASTQ")
-    add_tests = (tests.PairedFastqParityTest,)
+    add_tests = (
+        tests.FqLintTest,
+        tests.FastqcTest,
+        tests.Kraken2QcTest,
+        tests.PairedFastqParityTest,
+    )
 
 
 class TXTSuite(FileSuite):
@@ -92,3 +97,10 @@ class H5ADSuite(HDF5Suite):
 
     file_type = FileType.get_file_type("H5AD")
     add_tests = (tests.H5adHtanValidatorTest,)
+
+
+class CellRangerMatrixSuite(FileSuite):
+    """Suite class for CellRanger count matrices packed into one tar archive."""
+
+    file_type = FileType.get_file_type("CELLRANGER-MATRIX")
+    add_tests = (tests.MatrixContentQcTest,)

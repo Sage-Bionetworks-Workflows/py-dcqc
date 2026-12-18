@@ -96,8 +96,9 @@ python3 -m http.server --directory 'docs/_build/html'
 
 Before you write code, read the [Core Concepts] section of the `README.md`. It
 describes the four objects that move through the whole system (`File`, `Target`,
-`Test` and `Suite`), the difference between internal and external tests, and the
-order of the command line pipeline.
+`Test` and `Suite`), and the difference between internal and external tests. The
+[Internal Test by Hand] section of the `README.md` gives the order of the command
+line pipeline.
 
 Adding a new file type, a new suite, or a new test (internal or external) is
 covered in [ARCHITECTURE.md](https://github.com/Sage-Bionetworks-Workflows/py-dcqc/blob/main/ARCHITECTURE.md), not in this document.
@@ -435,6 +436,7 @@ on [PyPI], the following steps can be used to release a new version for
 [github's code editor]: https://docs.github.com/en/github/managing-files-in-a-repository/managing-files-on-github/editing-files-in-your-repository
 [github's fork and pull request workflow]: https://guides.github.com/activities/forking/
 [guide created by freecodecamp]: https://github.com/freecodecamp/how-to-contribute-to-open-source
+[internal test by hand]: https://github.com/Sage-Bionetworks-Workflows/py-dcqc#internal-test-by-hand
 [miniconda]: https://docs.conda.io/en/latest/miniconda.html
 [myst]: https://myst-parser.readthedocs.io/en/latest/syntax/syntax.html
 [nf-dcqc]: https://github.com/Sage-Bionetworks-Workflows/nf-dcqc
