@@ -454,7 +454,7 @@ The image receives these inputs and nothing more:
 | Input file | The staged file, in the working directory, with its original file name. In nf-dcqc it is a symbolic link. |
 | Working directory | A new task directory for each run. The path is different each time. |
 | User | The user ID and group ID of the person who runs the workflow. It is not root, and it has no entry in `/etc/passwd`. |
-| Resources | `cpus` and `memory` from the `Process`. The defaults are `cpus=1` and `memory=2`. The comment in `base_test.py` says GB, but nf-dcqc passes the number to Nextflow with no unit, so Nextflow reads it as 2 bytes. With the `docker` profile, this becomes `--memory 0m`, which Docker reads as no limit. Do not depend on a memory limit in the container. |
+| Resources | `cpus` and `memory` from the `Process`. The defaults are `cpus=1` and `memory=2`. `memory` is in GB, and nf-dcqc adds the `GB` unit. nf-dcqc lowers each request to its `max_cpus` and `max_memory` parameters (by default 16 CPUs and 128 GB; the `test` profile uses 2 CPUs and 6 GB). With the `docker` profile, the container gets a real memory limit. If the tool needs more memory, increase `memory` in `generate_process()`. A tool that goes above the limit stops with code 137, and the status is `error`. nf-dcqc versions before nf-dcqc PR #36 pass the number with no unit, so Nextflow reads it as bytes, and the `docker` profile sets no limit. |
 
 Note these points:
 

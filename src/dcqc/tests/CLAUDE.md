@@ -48,7 +48,7 @@ Conventions to match:
 
 - The four DPE-1811 tests (`fastqc_test.py`, `fq_lint_test.py`, `kraken2_qc_test.py`, `matrix_content_qc_test.py`) pass each filename through `shlex.quote`. Do the same in a new test. The older tests still hand-quote as `f"'{path.name}'"`, so a filename containing a single quote breaks their command. Changing them is a separate ticket. Note that `shlex.quote` adds no quotes to a safe name, so a command assertion expects `good_R1.fastq`, not `'good_R1.fastq'`.
 - Several commands contain a bare `|` as a list element, so the executor must run them through a shell. `Process.command` merely space-joins.
-- `Process` defaults to `cpus=1`, `memory=2` (GB). `Kraken2QcTest` sets `cpus=4`, `memory=16`, because Kraken2 loads its database into memory.
+- `Process` defaults to `cpus=1`, `memory=2` (GB). `Kraken2QcTest` sets `cpus=4`, `memory=16`, because Kraken2 loads its database into memory. nf-dcqc honors the GB value only with nf-dcqc PR #36 (older versions read it as bytes), and it lowers each request to its `max_memory` parameter. See "Inputs" in ARCHITECTURE.md.
 
 ### Exit codes are inverted for the grep-style tests
 

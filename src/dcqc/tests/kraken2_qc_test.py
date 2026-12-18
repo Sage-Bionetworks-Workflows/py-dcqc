@@ -46,7 +46,13 @@ class Kraken2QcTest(ExternalBaseTest[BaseTarget]):
 
     Kraken2 loads its database (about 8 GB) into memory, and the entry file
     uses 4 threads by default. Thus the process asks for more CPUs and
-    memory than the defaults of Process.
+    memory than the defaults of Process: 4 CPUs and 16 GB.
+
+    nf-dcqc gives the 16 GB only if it includes nf-dcqc PR #36. Older
+    versions read the value as 16 bytes. nf-dcqc also lowers the request to
+    its max_memory parameter. If the memory that Kraken2 gets is less than
+    the size of the database, Kraken2 can run out of memory. The status is
+    then error, and the suite of the FASTQ row becomes GREY.
     """
 
     tier = TestTier.SUBJECTIVE_CONFORMANCE
